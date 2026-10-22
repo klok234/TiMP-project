@@ -1,7 +1,8 @@
-LET a = 5
+LET a=3
+INPUT a
 IF a >= 5 THEN
 WHILE a < 10 DO
 PRINT a
-a = a +1
+a = a + 1
 END
 ENDIF
