@@ -24,11 +24,11 @@ public:
 
 };
 
-enum ELexType {
+const enum ELexType {
     LLet, LIf, LThen, LElse, LEndIf, LNot, LPrint, LInput, LWhile, LDo, LEnd, LAnd, LOr, LRel, LAs, LAo, LVar, LConst
 };
 
-enum EState {
+const enum EState {
     S, Ai, Ac, Af, As, A1s, Bs, Cs, Ds, D1s, Gs, E, F
 };
 
@@ -48,7 +48,7 @@ struct Terminal {
     ELexType type;
 };
 
-Terminal terminals[] = {
+const Terminal terminals[] = {
     {0, "LET", LLet},
     {1, "IF", LIf},
     {2, "THEN", LThen},
@@ -75,29 +75,28 @@ Terminal terminals[] = {
     {23, "/", LAo}
 };
 
-struct Lexical {
+class Lexical {
 
-    vector<pair<string, bool> > varTable;
-    vector<string> constTable;
+    vector<pair<string, bool> > var_table; // TODO : ПЕРЕДЕЛАТЬ ПОД Хэш-таблицу!
+    vector<string> const_table;
 
-    Lex* pFirst = nullptr;
+    Lex* p_first = nullptr;
     Lex* pLast = nullptr;
 
-    Lexical() = default;
-
+    friend class Syntax;
 
     int add_var(const string& name) {
-        for (size_t i = 0; i < varTable.size(); ++i)
-            if (varTable[i].first == name) return (int)i;
-        varTable.push_back({ name, false });
-        return (int)varTable.size() - 1;
+        for (size_t i = 0; i < var_table.size(); ++i)
+            if (var_table[i].first == name) return (int)i;
+        var_table.push_back({ name, false });
+        return (int)var_table.size() - 1;
     }
 
-    int add_const(const string& value) {
-        for (size_t i = 0; i < constTable.size(); ++i)
-            if (constTable[i] == value) return (int)i;
-        constTable.push_back(value);
-        return (int)constTable.size() - 1;
+    int add_const(const string& value) { // Переделать под типы данных
+        for (size_t i = 0; i < const_table.size(); ++i)
+            if (const_table[i] == value) return (int)i;
+        const_table.push_back(value);
+        return (int)const_table.size() - 1;
     }
 
     void add_lex(EState state, const string& text, int start, int end, int posx, int posy) {
@@ -170,8 +169,8 @@ struct Lexical {
             else if (lex == "/") node->index = 23;
         }
 
-        if (!pFirst) {
-            pFirst = pLast = node;
+        if (!p_first) {
+            p_first = pLast = node;
         }
         else {
             pLast->next = node;
@@ -179,6 +178,9 @@ struct Lexical {
             pLast = node;
         }
     }
+public:
+    Lexical() = default;
+
 
     bool lex_analysis(const string& text) {
         EState state = S, prevState;
@@ -405,7 +407,7 @@ struct Lexical {
         return (state == F);
     }
 
-    const char* lex_type_name(ELexType t) {
+    static const char* lex_type_name(ELexType t) {
         switch (t) {
         case LWhile: return "while";
         case LDo:    return "do";
@@ -428,7 +430,27 @@ struct Lexical {
         }
         return "?";
     }
-    ~Lexical() {}
+    vector<pair<string, bool> > get_var_table() const
+    {
+        return var_table;
+    }
+    vector<string> get_const_table() const
+    {
+        return const_table;
+    }
+
+    Lex* get_lexical()
+    {
+        return p_first;
+    }
+
+    ~Lexical() {
+        while (p_first) {
+            Lex* tmp = p_first;
+            p_first = p_first->next;
+            delete tmp;
+        }
+    }
 };
 
 #endif

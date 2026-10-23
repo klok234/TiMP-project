@@ -11,30 +11,54 @@ int main() {
 
     ostringstream oss;
     oss << f.rdbuf();
-    string text = oss.str();;
+    string text = oss.str();
 
     f.close();
 
+    Syntax s;
+
     try
     {
-        if (l.lex_analysis(text)) {
+        if (s.l.lex_analysis(text)) {
             cout << "\nЛексемы:\n";
-            for (Lex* p = l.pFirst; p; p = p->next) {
+            auto p = s.l.get_lexical();
+            for (; p; p = p->next) {
                 cout << "pos=" << p->pos
-                    << " type=" << l.lex_type_name(p->type)
+                    << " type=" << Lexical::lex_type_name(p->type)
                     << " index=" << p->index << "\n";
             }
 
             cout << "\nТаблица идентификаторов:\n";
-            for (size_t i = 0; i < l.varTable.size(); ++i)
-                cout << i << ": " << l.varTable[i].first << "\n";
+            auto var_table = s.l.get_var_table();
+            for (size_t i = 0; i < var_table.size(); ++i)
+                cout << i << ": " << var_table[i].first << "\n";
 
             cout << "\nТаблица констант:\n";
-            for (size_t i = 0; i < l.constTable.size(); ++i)
-                cout << i << ": " << l.constTable[i] << "\n";
-            p = l.pFirst;
-            if (program()) {
+            auto const_table = s.l.get_const_table();
+            for (size_t i = 0; i < const_table.size(); ++i)
+                cout << i << ": " << const_table[i] << "\n";
+            p = s.l.get_lexical();
+            if (s.program(p)) {
                 cout << "УСПЕХ: Синтаксис программы верен!\n";
+                cout << "\n=== ПОЛИЗ ===\n";
+                auto px = s.get_postfix();
+
+                for (size_t i = 0; i < px.size(); ++i) {
+                    cout << i << ": ";
+                    if (px[i].type == etCmd) {
+                        cout << Postfix::postfix_type_name(px[i].index);
+                    }
+                    else if (px[i].type == etVar) {
+                        cout << "VAR(" << var_table[px[i].index].first << ")";
+                    }
+                    else if (px[i].type == etConst) {
+                        cout << "CONST(" << const_table[px[i].index] << ")";
+                    }
+                    else if (px[i].type == etCmdPtr) {
+                        cout << "ADDR(" << px[i].index << ")";
+                    }
+                    cout << "\n";
+                }
             }
         }
     }
@@ -43,11 +67,5 @@ int main() {
         cout << e.what();
     }
     
-
-    while (l.pFirst) {
-        Lex* tmp = l.pFirst;
-        l.pFirst = l.pFirst->next;
-        delete tmp;
-    }
     return 0;
 }
