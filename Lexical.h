@@ -1,4 +1,4 @@
-#ifndef LEXICAL
+п»ї#ifndef LEXICAL
 #define LEXICAL
 
 #include <string>
@@ -7,8 +7,10 @@
 #include <sstream>
 #include <cstring>
 #include <stdexcept>
+#include <variant>
+#include "Unordered_Map.h"
 
-#define LEX_ERR(ch) std::string("неподдерживаемый символ '") + ch + std::string("' ")
+#define LEX_ERR(ch) std::string("РЅРµРѕР¶РёРґР°РЅРЅС‹Р№ СЃРёРјРІРѕР» '") + ch + std::string("' ")
 
 using namespace std;
 
@@ -16,7 +18,7 @@ class lex_error : public exception {
     string err;
 public:
     explicit lex_error(const string& _Message, const size_t posx, const size_t posy) {
-        err = "Лексическая ошибка: на позиции (" + to_string(posy) + ":" + to_string(posx) + ") " + _Message;
+        err = "Р›РµРєСЃРёС‡РµСЃРєР°СЏ РѕС€РёР±РєР°: РЅР° РїРѕР·РёС†РёРё (" + to_string(posy) + ":" + to_string(posx) + ") " + _Message;
     }
     const char* what() const noexcept override {
         return err.c_str();
@@ -24,16 +26,28 @@ public:
 
 };
 
-const enum ELexType {
+enum ELexType {
     LLet, LIf, LThen, LElse, LEndIf, LNot, LPrint, LInput, LWhile, LDo, LEnd, LAnd, LOr, LRel, LAs, LAo, LVar, LConst
 };
 
-const enum EState {
-    S, Ai, Ac, Af, As, A1s, Bs, Cs, Ds, D1s, Gs, E, F
+enum EState {
+    S, Ai, Ac, Ac1, Af, As, A1s, Bs, Cs, Ds, D1s, Gs, E, F
+};
+
+enum SymbolType { VAR, CONST };
+using Value = variant<int, double>;
+
+struct Symbol
+{
+    string name;
+    SymbolType s_type;
+    bool isDeclared;
+    Value value;
 };
 
 struct Lex {
     ELexType type;
+    Symbol* symbol;
     int index;
     int pos;
     Lex* next;
@@ -47,6 +61,7 @@ struct Terminal {
     const char* symbol;
     ELexType type;
 };
+
 
 const Terminal terminals[] = {
     {0, "LET", LLet},
@@ -77,26 +92,40 @@ const Terminal terminals[] = {
 
 class Lexical {
 
-    vector<pair<string, bool> > var_table; // TODO : ПЕРЕДЕЛАТЬ ПОД Хэш-таблицу!
-    vector<string> const_table;
+    UnorderedMap<string, Symbol> symbol_table;
 
     Lex* p_first = nullptr;
     Lex* pLast = nullptr;
 
     friend class Syntax;
 
-    int add_var(const string& name) {
-        for (size_t i = 0; i < var_table.size(); ++i)
-            if (var_table[i].first == name) return (int)i;
-        var_table.push_back({ name, false });
-        return (int)var_table.size() - 1;
-    }
+    Symbol* add_symbol(const string& name) {
+        auto it = symbol_table.find(name);
+        if (it != symbol_table.end()) {
+            return &(it->value);
+        }
 
-    int add_const(const string& value) { // Переделать под типы данных
-        for (size_t i = 0; i < const_table.size(); ++i)
-            if (const_table[i] == value) return (int)i;
-        const_table.push_back(value);
-        return (int)const_table.size() - 1;
+        auto result = symbol_table.insert(name, Symbol { name, VAR, false, (int)0});
+        return &(result.first->value);
+    }
+    Symbol* add_const(const string& text, bool is_double = false) {
+        auto it = symbol_table.find(text);
+        if (it != symbol_table.end()) return &(it->value);
+
+        Symbol sym;
+        sym.name = text;
+        sym.s_type = CONST;
+        sym.isDeclared = true;
+
+        if (is_double) {
+            sym.value = stod(text); 
+        }
+        else {
+            sym.value = stoi(text);
+        }
+
+        symbol_table[text] = sym;
+        return &(symbol_table[text]);
     }
 
     void add_lex(EState state, const string& text, int start, int end, int posx, int posy) {
@@ -124,12 +153,19 @@ class Lexical {
             }
             if (!isKeyword) {
                 node->type = LVar;
-                node->index = add_var(lex);
+                node->index = -1;
+                node->symbol = add_symbol(lex);
             }
         }
         else if (state == Ac) {
             node->type = LConst;
-            node->index = add_const(lex);
+            node->index = -1;
+            node->symbol = add_const(lex);
+        }
+        else if (state == Ac1) {
+            node->type = LConst;
+            node->index = -1;
+            node->symbol = add_const(lex, true);
         }
         else if (state == As) {
             node->type = LRel;
@@ -203,7 +239,7 @@ public:
             switch (state) {
             case S:
                 if (isspace((unsigned char)ch)) {
-                    // пропуск
+                    // РїСЂРѕРїСѓСЃРє
                 }
                 else if (isalpha((unsigned char)ch)) {
                     state = Ai;
@@ -272,6 +308,11 @@ public:
                 else if (isdigit((unsigned char)ch)) {
                     add = false;
                 }
+                else if (ch == '.')
+                {
+                    add = false;
+                    state = Ac1;
+                }
                 else if (ch == '<') {
                     state = As;
                 }
@@ -291,6 +332,31 @@ public:
                 }
                 break;
 
+            case Ac1:
+                if (isspace((unsigned char)ch)) {
+                    state = S;
+                }
+                else if (isdigit((unsigned char)ch)) {
+                    add = false;
+                }
+                else if (ch == '<') {
+                    state = As;
+                }
+                else if (ch == '=') {
+                    state = Bs;
+                }
+                else if (ch == '+' || ch == '-' || ch == '*' || ch == '/') {
+                    state = Cs;
+                }
+                else if (ch == '\0') {
+                    state = F;
+                }
+                else {
+                    state = E;
+                    add = false;
+                    throw lex_error(LEX_ERR(ch), posx, posy);
+                }
+                break;
             case As:
                 if (isspace((unsigned char)ch)) {
                     state = S;
@@ -430,13 +496,11 @@ public:
         }
         return "?";
     }
-    vector<pair<string, bool> > get_var_table() const
+
+
+    UnorderedMap<string, Symbol> get_symbol_table() const
     {
-        return var_table;
-    }
-    vector<string> get_const_table() const
-    {
-        return const_table;
+        return symbol_table;
     }
 
     Lex* get_lexical()

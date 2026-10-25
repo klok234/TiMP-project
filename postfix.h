@@ -1,4 +1,4 @@
-#include <vector>
+﻿#include <vector>
 
 enum EEntryType { etCmd, etVar, etConst, etCmdPtr };
 
@@ -11,7 +11,8 @@ enum ECmd {
 
 struct PostfixEntry {
     EEntryType type;
-    int index;
+    Symbol* symbol;
+    int cmd_or_addr;
 };
 
 class Postfix {
@@ -22,27 +23,27 @@ public:
     Postfix() = default;
 
     int write_cmd(ECmd cmd) {
-        postfix.push_back({ etCmd, (int)cmd });
+        postfix.push_back({ etCmd, nullptr, (int)cmd });
         return (int)postfix.size() - 1;
     }
 
-    int write_var(int ind) {
-        postfix.push_back({ etVar, ind });
+    int write_var(Symbol* s) {
+        postfix.push_back({ etVar, s, 0 });
         return (int)postfix.size() - 1;
     }
 
-    int write_const(int ind) {
-        postfix.push_back({ etConst, ind });
+    int write_const(Symbol* s) {
+        postfix.push_back({ etConst, s, 0 });
         return (int)postfix.size() - 1;
     }
 
     int write_cmd_ptr(int ptr) {
-        postfix.push_back({ etCmdPtr, ptr });
+        postfix.push_back({ etCmdPtr, nullptr, ptr });
         return (int)postfix.size() - 1;
     }
 
     void set_cmd_ptr(int ind, int ptr) {
-        postfix[ind].index = ptr;
+        postfix[ind].cmd_or_addr = ptr;
     }
 
     static const char* postfix_type_name(int t) {

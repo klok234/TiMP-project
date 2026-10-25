@@ -45,10 +45,10 @@ private:
             throw syntax_error("Ожидается переменная", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
         }
         // Семантическая проверка
-        if (!l.var_table[p->index].second) {
+        if (!p->symbol->isDeclared) {
             throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
         }
-        px.write_var(p->index);
+        px.write_var(p->symbol);
         p = p->next;
         return true;
     }
@@ -62,12 +62,12 @@ private:
 
         if (p->type == LVar) {
             // Семантическая проверка
-            if (!l.var_table[p->index].second) {
+            if (!p->symbol->isDeclared) {
                 throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
             }
         }
-        if (p->type == LVar) px.write_var(p->index);
-        else if (p->type == LConst) px.write_const(p->index);
+        if (p->type == LVar) px.write_var(p->symbol);
+        else if (p->type == LConst) px.write_const(p->symbol);
 
         p = p->next;
         return true;
@@ -149,11 +149,11 @@ private:
         }
 
         // Семантическая проверка
-        if (!l.var_table[p->index].second) {
+        if (!p->symbol->isDeclared) {
             throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
 
         }
-        px.write_var(p->index);
+        px.write_var(p->symbol);
         p = p->next;
         if (!match(LAs, "Ожидается '='")) return false;
         if (!arith_expr()) return false;
@@ -168,10 +168,10 @@ private:
         if (!p || p->type != LVar) {
             throw syntax_error("Ожидается имя переменной после 'LET'", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
         }
-        int varIndex = p->index;
-        px.write_var(varIndex);
 
-        l.var_table[varIndex].second = true;
+        px.write_var(p->symbol);
+
+        p->symbol->isDeclared = true;
         p = p->next;
 
         if (p && p->type == LAs) {

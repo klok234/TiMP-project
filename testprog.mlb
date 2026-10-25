@@ -1,4 +1,4 @@
-LET a=3
+LET a= 3.14
 INPUT a
 IF a >= 5 THEN
 WHILE a < 10 DO
