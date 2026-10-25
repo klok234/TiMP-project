@@ -1,7 +1,7 @@
 LET a= 3.14
 INPUT a
-IF a >= 5 THEN
-WHILE a < 10 DO
+IF a >= 0 THEN
+WHILE a <= 10 DO
 PRINT a
 a = a + 1
 END

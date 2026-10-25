@@ -1,6 +1,8 @@
 ﻿#include <iostream>
+#include <future>
 #include <fstream>
 #include "Syntax.h"
+#include "Interpretator.h"
 
 
 int main() {
@@ -30,8 +32,8 @@ int main() {
             cout << "\nТаблица символов:\n";
             auto table = s.l.get_symbol_table();
             int i = 0;
-            for (auto & node : table)
-                cout << ++i << ": " << node.value.name << "\n";
+            for (auto& node : table)
+                cout << ++i << ": " << (std::holds_alternative<int>(node.value.value) ? "int " : "double ") << node.value.name << "\n";
 
             p = s.l.get_lexical();
             if (s.program(p)) {
@@ -48,13 +50,23 @@ int main() {
                         cout << "VAR(" << px[i].symbol->name << ")";
                     }
                     else if (px[i].type == etConst) {
-                        cout << "CONST(" << px[i].symbol->name << ")" << (std::holds_alternative<int>(px[i].symbol->value) ? " int" : " double");
+                        cout << "CONST(" << px[i].symbol->name << ")";
                     }
                     else if (px[i].type == etCmdPtr) {
                         cout << "ADDR(" << px[i].cmd_or_addr << ")";
                     }
                     cout << "\n";
                 }
+
+                cout << "\n=== ЗАПУСК ПРОГРАММЫ (ИНТЕРПРЕТАТОР) ===\n";
+
+                int in = 0;
+                Interpretator x(false);
+
+                auto future = std::async(launch::async, [&x, &px] { return x.run(px); });
+
+                future.get();
+                cout << "\n=== ПРОГРАММА ЗАВЕРШЕНА ===\n";
             }
         }
     }
@@ -62,6 +74,6 @@ int main() {
     {
         cout << e.what();
     }
-    
+
     return 0;
 }

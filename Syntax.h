@@ -45,7 +45,7 @@ private:
             throw syntax_error("Ожидается переменная", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
         }
         // Семантическая проверка
-        if (!p->symbol->isDeclared) {
+        if (!p->symbol->is_declared) {
             throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
         }
         px.write_var(p->symbol);
@@ -62,7 +62,7 @@ private:
 
         if (p->type == LVar) {
             // Семантическая проверка
-            if (!p->symbol->isDeclared) {
+            if (!p->symbol->is_declared) {
                 throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
             }
         }
@@ -149,7 +149,7 @@ private:
         }
 
         // Семантическая проверка
-        if (!p->symbol->isDeclared) {
+        if (!p->symbol->is_declared) {
             throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
 
         }
@@ -171,7 +171,7 @@ private:
 
         px.write_var(p->symbol);
 
-        p->symbol->isDeclared = true;
+        p->symbol->is_declared = true;
         p = p->next;
 
         if (p && p->type == LAs) {
@@ -224,7 +224,6 @@ private:
         if (!match(LEndIf, "Ожидается 'END IF'")) return false;
 
         return true;
-
     }
 
 

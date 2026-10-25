@@ -208,7 +208,7 @@ public:
         for (Node<V, T>* it = _table[idx]; it; it = it->next) {
             if (it->key == key) {
                 it->value = value;
-                return iterator(this, idx, it); 
+                return iterator(this, idx, it);
             }
         }
 

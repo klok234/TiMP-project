@@ -46,7 +46,7 @@ public:
         postfix[ind].cmd_or_addr = ptr;
     }
 
-    static const char* postfix_type_name(int t) {
+    static std::string postfix_type_name(int t) {
         switch (t) {
         case JMP: return  "JMP";
         case JZ: return  "JZ";

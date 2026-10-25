@@ -41,7 +41,7 @@ struct Symbol
 {
     string name;
     SymbolType s_type;
-    bool isDeclared;
+    bool is_declared;
     Value value;
 };
 
@@ -95,7 +95,7 @@ class Lexical {
     UnorderedMap<string, Symbol> symbol_table;
 
     Lex* p_first = nullptr;
-    Lex* pLast = nullptr;
+    Lex* p_last = nullptr;
 
     friend class Syntax;
 
@@ -105,7 +105,7 @@ class Lexical {
             return &(it->value);
         }
 
-        auto result = symbol_table.insert(name, Symbol { name, VAR, false, (int)0});
+        auto result = symbol_table.insert(name, Symbol { name, VAR, false, (int)0 });
         return &(result.first->value);
     }
     Symbol* add_const(const string& text, bool is_double = false) {
@@ -115,10 +115,10 @@ class Lexical {
         Symbol sym;
         sym.name = text;
         sym.s_type = CONST;
-        sym.isDeclared = true;
+        sym.is_declared = true;
 
         if (is_double) {
-            sym.value = stod(text); 
+            sym.value = stod(text);
         }
         else {
             sym.value = stoi(text);
@@ -138,7 +138,7 @@ class Lexical {
         node->posy = posy;
 
         if (state == Ai) {
-            bool isKeyword = false;
+            bool is_keyword = false;
             for (const auto& t : terminals) {
                 if (t.type == LWhile || t.type == LDo || t.type == LEnd ||
                     t.type == LAnd || t.type == LOr || t.type == LLet || t.type == LIf || t.type == LThen || t.type == LElse ||
@@ -146,12 +146,12 @@ class Lexical {
                     if (lex == t.symbol) {
                         node->type = t.type;
                         node->index = t.index;
-                        isKeyword = true;
+                        is_keyword = true;
                         break;
                     }
                 }
             }
-            if (!isKeyword) {
+            if (!is_keyword) {
                 node->type = LVar;
                 node->index = -1;
                 node->symbol = add_symbol(lex);
@@ -206,12 +206,12 @@ class Lexical {
         }
 
         if (!p_first) {
-            p_first = pLast = node;
+            p_first = p_last = node;
         }
         else {
-            pLast->next = node;
-            node->prev = pLast;
-            pLast = node;
+            p_last->next = node;
+            node->prev = p_last;
+            p_last = node;
         }
     }
 public:
@@ -219,14 +219,14 @@ public:
 
 
     bool lex_analysis(const string& text) {
-        EState state = S, prevState;
+        EState state = S, prev_state;
         int lexstart = 0;
         bool add;
         size_t i = 0;
         size_t posx = 0, posy = 1;
 
         while (state != E && state != F) {
-            prevState = state;
+            prev_state = state;
             add = true;
             char ch = (i < text.size()) ? text[i] : '\0';
 
@@ -455,10 +455,10 @@ public:
             }
 
             if (add) {
-                add_lex(prevState, text, lexstart, i, posx, posy);
+                add_lex(prev_state, text, lexstart, i, posx, posy);
             }
 
-            if ((state != prevState) &&
+            if ((state != prev_state) &&
                 (state == Ai || state == Ac || state == As || state == A1s ||
                     state == Bs || state == Cs)) {
                 lexstart = i;
