@@ -16,34 +16,6 @@ QDialog {
     color: #abb2bf;
 }
 
-/* ---------- Меню ---------- */
-QMenuBar {
-    background: #21252b;
-    color: #abb2bf;
-    border-bottom: 1px solid #181a1f;
-}
-
-QMenuBar::item:selected {
-    background: #2c313a;
-    color: #d7dae0;
-}
-
-QMenu {
-    background: #21252b;
-    color: #abb2bf;
-    border: 1px solid #181a1f;
-}
-
-QMenu::item:selected {
-    background: #2c313a;
-    color: #d7dae0;
-}
-
-QMenu::separator {
-    height: 1px;
-    background: #3b4048;
-    margin: 4px 8px;
-}
 
 /* ---------- Тулбар ---------- */
 QToolBar {
@@ -69,6 +41,31 @@ QToolButton:pressed {
 
 QToolButton:checked {
     background: #3E4451;
+}
+
+QToolBar QToolButton#qt_toolbar_ext_button {
+    background-color: #50afef;
+    border: 1px solid #3a8fd0;
+    border-radius: 7px;
+    min-width: 26px;
+    min-height: 26px;
+    margin: 2px;
+    padding: 2px;
+}
+
+QToolBar QToolButton#qt_toolbar_ext_button:hover {
+    background-color: #6bbfff;
+    border-color: #4aa3e8;
+}
+
+QToolBar QToolButton#qt_toolbar_ext_button:pressed {
+    background-color: #3a8fd0;
+    border-color: #2d76b3;
+}
+
+QToolBar QToolButton#qt_toolbar_ext_button:disabled {
+    background-color: #3a3f47;
+    border-color: #2a2f35;
 }
 
 /* ---------- Редактор кода ---------- */
@@ -133,7 +130,7 @@ QStatusBar::item {
     border: none;
 }
 
-/* ---------- Кнопки (если появятся) ---------- */
+/* ---------- Кнопки ---------- */
 QPushButton {
     background: #404754;
     color: #abb2bf;
@@ -196,7 +193,7 @@ QScrollBar::sub-line:horizontal {
 }
 
 
-/* ---------- Поля ввода (на будущее) ---------- */
+/* ---------- Поля ввода ---------- */
 QLineEdit,
 QComboBox,
 QSpinBox {

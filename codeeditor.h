@@ -13,8 +13,8 @@ public:
     void lineNumberAreaPaintEvent(QPaintEvent *event);
 
     // Подсветка текущей строки отладчика
-    void setDebugCurrentLine(int line);   // 1-based, -1 чтобы убрать
-    void clearDebugCurrentLine();
+    void highlightCurrentLine(int line, QColor color = QColor(255, 255, 0, 80));   // 1-based, -1 чтобы убрать
+    void clearHighlightCurrentLine();
 
 signals:
     void cursorLineChanged(int line);

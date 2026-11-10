@@ -108,14 +108,14 @@ void CodeEditor::onCursorPositionChanged()
 }
 
 // Выделение строки отладчика
-void CodeEditor::setDebugCurrentLine(int line)
+void CodeEditor::highlightCurrentLine(int line, QColor color)
 {
     m_debugLine = line;
     QList<QTextEdit::ExtraSelection> selections;
 
     if (line > 0) {
         QTextEdit::ExtraSelection sel;
-        sel.format.setBackground(QColor(255, 255, 0, 80));
+        sel.format.setBackground(color);
         sel.format.setProperty(QTextFormat::FullWidthSelection, true);
 
         QTextCursor cursor(document()->findBlockByLineNumber(line - 1));
@@ -129,7 +129,7 @@ void CodeEditor::setDebugCurrentLine(int line)
     setExtraSelections(selections);
 }
 
-void CodeEditor::clearDebugCurrentLine()
+void CodeEditor::clearHighlightCurrentLine()
 {
     m_debugLine = -1;
     setExtraSelections({});

@@ -1,20 +1,23 @@
 ﻿#ifndef SYNTAX
 #define SYNTAX
 
-#include <iostream>
 #include <string>
 #include "Lexical.h"
 #include "Postfix.h"
 
 
 class syntax_error : public exception {
-    string err;
+    string _err;
+    size_t _posy;
 public:
-    explicit syntax_error(const string& _Message, const size_t posx, const size_t posy) {
-        err = "Синтаксическая ошибка на позиции (" + to_string(posy) + ":" + to_string(posx) + ") " + _Message;
+    explicit syntax_error(const string& _Message, const size_t posx, const size_t posy) : _posy(posy){
+        _err = "Синтаксическая ошибка на позиции (" + to_string(posy) + ":" + to_string(posx) + ") " + _Message;
     }
     const char* what() const noexcept override {
-        return err.c_str();
+        return _err.c_str();
+    }
+    size_t where() const noexcept {
+        return _posy;
     }
 
 };
@@ -26,30 +29,37 @@ public:
 private:
     Postfix px;
     Lex* p = nullptr;
+    int  last_posx = -1;
+    int  last_posy = -1;
+
+    void advance() {
+        if (p) { last_posx = p->posx; last_posy = p->posy; }
+        p = p->next;
+    }
 
     bool match(ELexType type, const char* msg) {
         if (!p) {
 
-            throw syntax_error("Неожиданный конец файла", -1, -1);
+            throw syntax_error("Неожиданный конец файла", p ? p->posx : last_posx, p ? p->posy : last_posy);
         }
         if (p->type != type) {
-            throw syntax_error(msg, p->prev->posx, p->prev->posy);
+            throw syntax_error(msg, p->posx, p->posy);
         }
-        p = p->next;
+        advance();
         return true;
     }
 
     bool var()
     {
         if (!p || (p->type != LVar)) {
-            throw syntax_error("Ожидается переменная", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
+            throw syntax_error("Ожидается переменная", p ? p->posx : last_posx, p ? p->posy : last_posy);
         }
         // Семантическая проверка
         if (!p->symbol->is_declared) {
-            throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
+            throw syntax_error("Попытка использовать необъявленную переменную", p->posx, p->posy);
         }
         px.write_var(p->symbol);
-        p = p->next;
+        advance();
         return true;
     }
 
@@ -57,19 +67,19 @@ private:
     // <Operand> → var | const
     bool operand() {
         if (!p || (p->type != LVar && p->type != LConst)) {
-            throw syntax_error("Ожидается переменная или константа", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
+            throw syntax_error("Ожидается переменная или константа", p ? p->posx : last_posx, p ? p->posy : last_posy);
         }
 
         if (p->type == LVar) {
             // Семантическая проверка
             if (!p->symbol->is_declared) {
-                throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
+                throw syntax_error("Попытка использовать необъявленную переменную", p->posx, p->posy);
             }
         }
         if (p->type == LVar) px.write_var(p->symbol);
         else if (p->type == LConst) px.write_const(p->symbol);
 
-        p = p->next;
+        advance();
         return true;
     }
 
@@ -79,7 +89,7 @@ private:
 
         if (p && p->type == LRel) {
             int op_index = p->index;
-            p = p->next;
+            advance();
             if (!operand()) return false;
 
             if (op_index == 13) px.write_cmd(CMPL);    // <
@@ -95,7 +105,7 @@ private:
     // <NotExpr> → [ not ] <RelExpr>
     bool not_expr() {
         if (p && p->type == LNot) {
-            p = p->next;
+            advance();
             if (!rel_expr()) return false;
             px.write_cmd(NOT); // Генерируем NOT после операнда
             return true;
@@ -109,7 +119,7 @@ private:
         if (!not_expr()) return false;
 
         while (p && p->type == LAnd) {
-            p = p->next;
+            advance();
             if (!not_expr()) return false;
             px.write_cmd(AND);
         }
@@ -121,7 +131,7 @@ private:
         if (!log_expr()) return false;
 
         while (p && p->type == LOr) {
-            p = p->next;
+            advance();
             if (!log_expr()) return false;
             px.write_cmd(OR);
         }
@@ -133,7 +143,7 @@ private:
 
         while (p && p->type == LAo) {
             int op_index = p->index;
-            p = p->next;
+            advance();
             if (!operand()) return false;
             if (op_index == 20) px.write_cmd(ADD);
             else if (op_index == 21) px.write_cmd(SUB);
@@ -144,17 +154,18 @@ private:
     }
 
     bool assignment() {
+        if (p) px.current_line = p->posy;
         if (!p || p->type != LVar) {
-            throw syntax_error("Ожидается переменная", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
+            throw syntax_error("Ожидается переменная", p ? p->posx : last_posx, p ? p->posy : last_posy);
         }
 
         // Семантическая проверка
         if (!p->symbol->is_declared) {
-            throw syntax_error("Попытка использовать необъявленную переменную", p->prev->posx, p->prev->posy);
+            throw syntax_error("Попытка использовать необъявленную переменную", p->posx, p->posy);
 
         }
         px.write_var(p->symbol);
-        p = p->next;
+        advance();
         if (!match(LAs, "Ожидается '='")) return false;
         if (!arith_expr()) return false;
         px.write_cmd(SET);
@@ -163,19 +174,20 @@ private:
 
 
     bool declaration() {
+        if (p) px.current_line = p->posy;
         if (!match(LLet, "Ожидается 'LET'")) return false;
 
         if (!p || p->type != LVar) {
-            throw syntax_error("Ожидается имя переменной после 'LET'", p ? p->prev->posx : -1, p ? p->prev->posy : -1);
+            throw syntax_error("Ожидается имя переменной после 'LET'", p ? p->posx : last_posx, p ? p->posy : last_posy);
         }
 
         px.write_var(p->symbol);
 
         p->symbol->is_declared = true;
-        p = p->next;
+        advance();
 
         if (p && p->type == LAs) {
-            p = p->next;
+            advance();
             if (!arith_expr()) return false;
             px.write_cmd(SET);
         }
@@ -185,6 +197,7 @@ private:
 
 
     bool while_statement() {
+        if (p) px.current_line = p->posy;
         if (!match(LWhile, "Ожидается 'while'")) return false;
         int ind_first = px.postfix.size();
         if (!condition()) return false;
@@ -202,6 +215,7 @@ private:
 
     bool if_statment()
     {
+        if (p) px.current_line = p->posy;
         if (!match(LIf, "Ожидается 'IF'")) return false;
         if (!condition()) return false;
         if (!match(LThen, "Ожидается 'THEN'")) return false;
@@ -209,7 +223,7 @@ private:
         px.write_cmd(JZ);
         if (!statements()) return false;
         if (p && p->type == LElse) {
-            p = p->next;
+            advance();
             int ind_jmp_end = px.write_cmd_ptr(-1);
             px.write_cmd(JMP);
 
@@ -229,6 +243,7 @@ private:
 
     bool print_statment()
     {
+        if (p) px.current_line = p->posy;
         if (!match(LPrint, "Ожидается 'PRINT'")) return false;
         if (!var()) return false;
         px.write_cmd(OUT);
@@ -237,6 +252,7 @@ private:
 
     bool input_statment()
     {
+        if (p) px.current_line = p->posy;
         if (!match(LInput, "Ожидается 'INPUT'")) return false;
         if (!var()) return false;
         px.write_cmd(INP);
@@ -246,6 +262,7 @@ private:
 
     bool prog()
     {
+        if (p) px.current_line = p->posy;
         if (!p) return false;
 
         if (p->type == LLet)
@@ -271,12 +288,13 @@ private:
             return assignment();
         }
         else {
-            throw syntax_error("Ожидается начало оператора", p->prev->posx, p->prev->posy);
+            throw syntax_error("Ожидается начало оператора", p->posx, p->posy);
         }
     }
 
     bool statements()
     {
+        if (p) px.current_line = p->posy;
         while (p != nullptr && p->type != LEnd && p->type != LElse && p->type != LEndIf) {
 
             if (!prog()) return false;
@@ -299,7 +317,7 @@ public:
         if (!statements()) return false;
 
         if (p != nullptr) {
-            throw syntax_error("Лишние символы в конце программы ", p->prev->posx, p->prev->posy);
+            throw syntax_error("Лишние символы в конце программы ", p->posx, p->posy);
         }
         return true;
     }

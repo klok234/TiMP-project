@@ -13,32 +13,33 @@ struct PostfixEntry {
     EEntryType type;
     Symbol* symbol;
     int cmd_or_addr;
+    int line = 0;
 };
 
 class Postfix {
 
 public:
     std::vector<PostfixEntry> postfix;
-
+    int current_line = 0;
     Postfix() = default;
 
     int write_cmd(ECmd cmd) {
-        postfix.push_back({ etCmd, nullptr, (int)cmd });
+        postfix.push_back({ etCmd, nullptr, (int)cmd, current_line });
         return (int)postfix.size() - 1;
     }
 
     int write_var(Symbol* s) {
-        postfix.push_back({ etVar, s, 0 });
+        postfix.push_back({ etVar, s, 0, current_line });
         return (int)postfix.size() - 1;
     }
 
     int write_const(Symbol* s) {
-        postfix.push_back({ etConst, s, 0 });
+        postfix.push_back({ etConst, s, 0, current_line});
         return (int)postfix.size() - 1;
     }
 
     int write_cmd_ptr(int ptr) {
-        postfix.push_back({ etCmdPtr, nullptr, ptr });
+        postfix.push_back({ etCmdPtr, nullptr, ptr, current_line });
         return (int)postfix.size() - 1;
     }
 
