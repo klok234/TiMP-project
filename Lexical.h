@@ -44,7 +44,9 @@ enum ELexType
     LNot,
     LPrint,
     LInput,
-    LWhile,
+    LFor,
+    LTo,
+    LStep,
     LDo,
     LEnd,
     LAnd,
@@ -116,7 +118,7 @@ const Terminal terminals[] = {
     {4, "ENDIF", LEndIf},
     {5, "PRINT", LPrint},
     {6, "INPUT", LInput},
-    {7, "WHILE", LWhile},
+    {7, "FOR", LFor},
     {8, "DO", LDo},
     {9, "END", LEnd},
     {10, "NOT", LNot},
@@ -132,7 +134,10 @@ const Terminal terminals[] = {
     {20, "+", LAo},
     {21, "-", LAo},
     {22, "*", LAo},
-    {23, "/", LAo}};
+    {23, "/", LAo},
+    {24, "TO", LTo},
+    {25, "STEP", LStep}
+};
 
 class Lexical
 {
@@ -194,9 +199,12 @@ class Lexical
             bool is_keyword = false;
             for (const auto &t : terminals)
             {
-                if (t.type == LWhile || t.type == LDo || t.type == LEnd ||
-                    t.type == LAnd || t.type == LOr || t.type == LLet || t.type == LIf || t.type == LThen || t.type == LElse ||
-                    t.type == LEndIf || t.type == LNot || t.type == LPrint || t.type == LInput || t.type == LNot)
+                if (t.type == LFor || t.type == LTo || t.type == LStep ||
+                    t.type == LDo || t.type == LEnd ||
+                    t.type == LAnd || t.type == LOr || t.type == LLet ||
+                    t.type == LIf || t.type == LThen || t.type == LElse ||
+                    t.type == LEndIf || t.type == LNot ||
+                    t.type == LPrint || t.type == LInput)
                 {
                     if (lex == t.symbol)
                     {
@@ -619,12 +627,26 @@ public:
         return (state == F);
     }
 
+    Symbol* add_temp_var(const string& name) {
+        Symbol* s = add_symbol(name);
+        s->is_declared = true;
+        return s;
+    }
+
+    Symbol* get_const(const string& text, bool is_double = false) {
+        return add_const(text, is_double);
+    }
+
     static const char *lex_type_name(ELexType t)
     {
         switch (t)
         {
-        case LWhile:
-            return "while";
+        case LFor:
+            return "for";
+        case LTo:
+            return "to";
+        case LStep:
+            return "step";
         case LDo:
             return "do";
         case LEnd:

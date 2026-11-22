@@ -31,6 +31,15 @@ private:
     Lex* p = nullptr;
     int  last_posx = -1;
     int  last_posy = -1;
+    int  temp_id = 0;
+
+    Symbol* new_temp_var(const string& base) {
+        return l.add_temp_var(base + "_" + to_string(++temp_id));
+    }
+
+    Symbol* new_const_int(int v) {
+        return l.get_const(to_string(v));
+    }
 
     void advance() {
         if (p) { last_posx = p->posx; last_posy = p->posy; }
@@ -63,6 +72,24 @@ private:
         return true;
     }
 
+    // <Unary> → [ + | - ] <Unary> | <Operand>
+    bool unary_expr() {
+        if (p && p->type == LAo && (p->index == 20 || p->index == 21)) {
+            int op = p->index;
+            advance();
+            if (op == 21) {
+                // унарный минус: 0 - expr
+                Symbol* zero = new_const_int(0);
+                px.write_const(zero);
+            }
+            if (!unary_expr()) return false;
+            if (op == 21) {
+                px.write_cmd(SUB);
+            }
+            return true;
+        }
+        return operand();
+    }
 
     // <Operand> → var | const
     bool operand() {
@@ -85,12 +112,12 @@ private:
 
     // <RelExpr> → <Operand> [ rel <Operand> ]
     bool rel_expr() {
-        if (!operand()) return false;
+        if (!arith_expr()) return false;
 
         if (p && p->type == LRel) {
             int op_index = p->index;
             advance();
-            if (!operand()) return false;
+            if (!arith_expr()) return false;
 
             if (op_index == 13) px.write_cmd(CMPL);    // <
             else if (op_index == 14) px.write_cmd(CMPLE); // <=
@@ -139,12 +166,12 @@ private:
     }
 
     bool arith_expr() {
-        if (!operand()) return false;
+        if (!unary_expr()) return false;
 
         while (p && p->type == LAo) {
             int op_index = p->index;
             advance();
-            if (!operand()) return false;
+            if (!unary_expr()) return false;
             if (op_index == 20) px.write_cmd(ADD);
             else if (op_index == 21) px.write_cmd(SUB);
             else if (op_index == 22) px.write_cmd(MUL);
@@ -196,20 +223,73 @@ private:
     }
 
 
-    bool while_statement() {
+    bool for_statement() {
         if (p) px.current_line = p->posy;
-        if (!match(LWhile, "Ожидается 'while'")) return false;
-        int ind_first = px.postfix.size();
-        if (!condition()) return false;
-        if (!match(LDo, "Ожидается 'do'")) return false;
-        int ind_jmp = px.write_cmd_ptr(-1);
-        px.write_cmd(JZ);
-        if (!statements()) return false;
-        if (!match(LEnd, "Ожидается 'end'")) return false;
-        px.write_cmd_ptr(ind_first); // Кладем адрес начала цикла
-        int ind_last = px.write_cmd(JMP); // Прыжок наверх
+        if (!match(LFor, "Ожидается 'FOR'")) return false;
 
-        px.set_cmd_ptr(ind_jmp, ind_last + 1);
+        bool declare_here = false;
+        if (p && p->type == LLet) { declare_here = true; advance(); }
+
+        if (!p || p->type != LVar)
+            throw syntax_error("Ожидается переменная цикла после 'FOR'",
+                p ? p->posx : last_posx, p ? p->posy : last_posy);
+        Symbol* ctrl = p->symbol;
+        if (declare_here) ctrl->is_declared = true;
+        else if (!ctrl->is_declared)
+            throw syntax_error("Переменная цикла не объявлена", p->posx, p->posy);
+
+        px.write_var(ctrl); advance();
+        if (!match(LAs, "Ожидается '='")) return false;
+        if (!arith_expr()) return false;
+        px.write_cmd(SET);
+
+        if (!match(LTo, "Ожидается 'TO'")) return false;
+        Symbol* end_tmp = new_temp_var("__for_end");
+        px.write_var(end_tmp);
+        if (!arith_expr()) return false;
+        px.write_cmd(SET);
+
+        Symbol* step_tmp = new_temp_var("__for_step");
+        px.write_var(step_tmp);
+        if (p && p->type == LStep) {
+            advance();
+            if (!arith_expr()) return false;
+        }
+        else {
+            px.write_const(new_const_int(1));
+        }
+        px.write_cmd(SET);
+
+        if (!match(LDo, "Ожидается 'DO'")) return false;
+
+        int loop_start = (int)px.postfix.size();
+        Symbol* zero = new_const_int(0);
+
+        // (step >= 0 AND ctrl <= end) OR (step < 0 AND ctrl >= end)
+        px.write_var(step_tmp); px.write_const(zero); px.write_cmd(CMPGE);
+        px.write_var(ctrl);     px.write_var(end_tmp); px.write_cmd(CMPLE);
+        px.write_cmd(AND);
+
+        px.write_var(step_tmp); px.write_const(zero); px.write_cmd(CMPL);
+        px.write_var(ctrl);     px.write_var(end_tmp); px.write_cmd(CMPGE);
+        px.write_cmd(AND);
+        px.write_cmd(OR);
+
+        int jz = px.write_cmd_ptr(-1);
+        px.write_cmd(JZ);
+
+        if (!statements()) return false;
+        if (!match(LEnd, "Ожидается 'END'")) return false;
+
+        // ctrl = ctrl + step
+        px.write_var(ctrl); px.write_var(ctrl); px.write_var(step_tmp);
+        px.write_cmd(ADD);
+        px.write_cmd(SET);
+
+        px.write_cmd_ptr(loop_start);
+        px.write_cmd(JMP);
+
+        px.set_cmd_ptr(jz, (int)px.postfix.size());
         return true;
     }
 
@@ -269,8 +349,8 @@ private:
         {
             return declaration();
         }
-        else if (p->type == LWhile) {
-            return while_statement();
+        else if (p->type == LFor) {
+            return for_statement();
         }
         else if (p->type == LIf)
         {

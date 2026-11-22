@@ -9,7 +9,7 @@ Highlighter::Highlighter(QTextDocument *parent)
     keywordFormat.setFontWeight(QFont::Bold);
 
     const QStringList keywords = {
-        "IF", "ELSE", "WHILE", "END", "ENDIF", "LET", "DO", "PRINT",
+        "IF", "ELSE", "FOR", "STEP", "TO", "END", "ENDIF", "LET", "DO", "PRINT",
         "INPUT", "THEN"
     };
     for (const QString &kw : keywords) {
