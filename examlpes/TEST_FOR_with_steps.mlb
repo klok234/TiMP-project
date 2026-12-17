@@ -1,0 +1,5 @@
+LET a
+INPUT a
+FOR a=a TO 0 STEP -1 DO
+PRINT a
+END

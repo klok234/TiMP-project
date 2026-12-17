@@ -1,0 +1,9 @@
+LET positive = 1
+LET negative = -1
+LET a
+INPUT a
+IF a >= 0 THEN
+PRINT positive
+ELSE
+PRINT negative
+ENDIF

@@ -1,0 +1,11 @@
+LET a
+INPUT a
+IF a >= 1.5 THEN
+FOR a=a TO -5 STEP -2 DO
+PRINT a
+END
+ELSE
+FOR a=a TO 5 DO
+PRINT a
+END
+ENDIF

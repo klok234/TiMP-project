@@ -1,0 +1,4 @@
+LET a = 0
+FOR LET i=a TO 10 DO
+PRINT i
+END
